@@ -1,0 +1,113 @@
+// use prisma-8
+//
+// Money Manager — data contract (Prisma 8, PSL).
+// Sumber kebenaran: SPEC.md §3. Skema ditulis ulang dari sintaks Prisma 7
+// blueprint ke PSL Prisma 8:
+//   - `Decimal @db.Decimal(19, 2)` Prisma 7 -> `Decimal(precision: 19, scale: 2)`
+//   - `@default(cuid())` Prisma 7 -> `@onCreate(cuid(2))` (generator client-side)
+//   - `createdAt` mengikuti pola template: `@default(now()) @onCreate(now())`
+// Uang dibaca sebagai string desimal oleh runtime Prisma 8 (numeric -> text),
+// jadi aritmatika saldo di server actions memakai sen BigInt (lihat src/lib/money.ts).
+// Dompet dinamai Wallet (BUKAN Account) karena Auth.js sudah memakai model Account.
+model User {
+  id            String        @id @onCreate(cuid(2))
+  name          String?
+  email         String        @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[] // Auth.js (OAuth) — jangan dihapus/diubah
+  sessions      Session[] // Auth.js — jangan dihapus/diubah
+  wallets       Wallet[]
+  categories    Category[]
+  transactions  Transaction[]
+  budgets       Budget[]
+  createdAt     DateTime      @default(now()) @onCreate(now())
+}
+
+// --- Model Auth.js (wajib ada untuk adapter Auth.js) ---
+model Account {
+  id                String  @id @onCreate(cuid(2))
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @onCreate(cuid(2))
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Wallet {
+  id           String                           @id @onCreate(cuid(2))
+  user         User                             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  name         String // contoh: "BCA", "Dompet tunai", "GoPay"
+  type         String // CASH | BANK | EWALLET
+  balance      Decimal(precision: 19, scale: 2)
+  transactions Transaction[]
+  createdAt    DateTime                         @default(now()) @onCreate(now())
+}
+
+model Category {
+  id           String        @id @onCreate(cuid(2))
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  name         String // contoh: "Makan", "Transport", "Gaji"
+  type         String // INCOME | EXPENSE
+  icon         String?
+  transactions Transaction[]
+  budgets      Budget[]
+}
+
+model Transaction {
+  id         String                           @id @onCreate(cuid(2))
+  user       User                             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  wallet     Wallet                           @relation(fields: [walletId], references: [id])
+  walletId   String
+  category   Category                         @relation(fields: [categoryId], references: [id])
+  categoryId String
+  type       String // INCOME | EXPENSE | TRANSFER
+  amount     Decimal(precision: 19, scale: 2)
+  note       String?
+  date       DateTime
+  createdAt  DateTime                         @default(now()) @onCreate(now())
+
+  @@index([userId, date])
+}
+
+model Budget {
+  id         String                           @id @onCreate(cuid(2))
+  user       User                             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  category   Category                         @relation(fields: [categoryId], references: [id])
+  categoryId String
+  amount     Decimal(precision: 19, scale: 2)
+  month      String // format "2026-11"
+
+  createdAt  DateTime                         @default(now()) @onCreate(now())
+
+  @@unique([userId, categoryId, month])
+}

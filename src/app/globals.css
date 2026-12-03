@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  /* Design token — warna primer & radius (dipakai atom ui/). */
+  --color-brand: #18181b;
+  --color-brand-hover: #27272a;
+  --color-brand-foreground: #fafafa;
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+}
+
+body {
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
